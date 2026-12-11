@@ -27,7 +27,7 @@ Do this yourself, not with Claude Code.
 
 ## Slice 1: Content loader (Friday, about 2 hours)
 
-> Read CLAUDE.md and ARCHITECTURE.md. Implement slice 1: the ingestion pipeline for Grade 6 Unit 2 of IM K-12 Math (first edition). First, check the site's robots.txt and confirm the lesson URL structure and that the pages are the CC BY 4.0 edition; report back before fetching anything. Then: ContentSource port, IMCurriculumSource adapter, fetch with polite rate limiting (1 request per second) and a local cache of raw pages, parse into curriculum sections, chunk by section with metadata, write chunks to JSON. Save 2 or 3 raw pages to tests/fixtures and write parser tests against them. Do not build the search index yet.
+> Read CLAUDE.md and ARCHITECTURE.md. Implement slice 1: the ingestion pipeline for Grade 6 Unit 2 of Open Up Resources 6-8 Math (2nd Edition, CC BY 4.0, public student pages only). First, check the site's robots.txt and confirm the lesson URL structure and that the pages are the CC BY 4.0 edition; report back before fetching anything. Then: ContentSource port, OpenUpSource adapter, fetch with polite rate limiting (1 request per second) and a local cache of raw pages, parse into curriculum sections, chunk by section with metadata, write chunks to JSON. Save 2 or 3 raw pages to tests/fixtures and write parser tests against them. Do not build the search index yet.
 
 Check: chunks JSON exists; each chunk has grade, unit, lesson, section, url, text; tests pass.
 

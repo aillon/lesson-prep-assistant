@@ -7,13 +7,16 @@
 
 ### Example questions (also the evaluation set)
 
-1. What's the learning goal for Lesson 5?
-2. What misconceptions should I watch for in Lesson 3?
-3. What materials do I need for Lesson 7?
+Content is the public student pages only, because the teacher guide requires a login (D24). Questions that need teacher-only content are expected to return `not_found`.
+
+1. What are the learning targets for Lesson 5?
+2. What misconceptions should I watch for in Lesson 3? (Expected `not_found`: teacher-only content.)
+3. What practice problems does Lesson 4 have?
 4. Which lessons cover equivalent ratios?
-5. How should I run the warm-up in Lesson 2?
-6. What are the answers to the practice problems in Lesson 4? (Answered if present: the user is a teacher.)
-7. How do I teach photosynthesis? (Must return `not_found`.)
+5. What do students do in the first activity of Lesson 2?
+6. What is the summary of Lesson 7?
+7. What are the answers to the practice problems in Lesson 4? (Expected `not_found`: answer keys are teacher-only.)
+8. How do I teach photosynthesis? (Must return `not_found`.)
 
 ### Functional requirements
 
@@ -34,7 +37,7 @@
 | Speed | Most answers under 5 seconds; model timeout 10 seconds |
 | Cost | Repeated questions served from cache |
 | Privacy | No personal data logged; no student data in the system |
-| Licensing | IM K-12 Math first edition only (CC BY 4.0), with attribution |
+| Licensing | Open Up Resources 6-8 Math, 1st and 2nd Editions only (CC BY 4.0), with attribution. Excludes the 3rd Edition (CC BY-NC), assessments and Spanish-text images (D25 to D27) |
 
 ### Scale assumptions
 
@@ -49,8 +52,8 @@ These are stated assumptions, not measured data.
 ### Flow A: content loading (offline)
 
 1. Fetch the lesson pages listed in `content/units.yaml`; save raw pages (S3 in AWS).
-2. Clean each page into text, keeping curriculum sections (learning goals, warm-up, activities, misconceptions, materials).
-3. Chunk by section. Tag each chunk with grade, unit, lesson, section, URL.
+2. Clean each page into text, keeping curriculum sections (learning targets, activities, lesson summary, glossary, practice problems). Student pages only: the teacher guide requires a login (D24). Assessments are skipped (D27).
+3. Chunk by section. Tag each chunk with a stable id (for example `g6-u2-l3-activity-3.2`), grade, unit, lesson, section, URL.
 4. Build the BM25 index, save it with a version number, validate it, then move the "current" pointer to it.
 
 ### Flow B: answering a question
@@ -98,7 +101,7 @@ HTTP codes: 200 for `answered`, `not_found` and `degraded`; 400 for invalid inpu
 | LLMClient | MockLLM, ClaudeLLM | BedrockLLM |
 | Cache | InMemoryCache | DynamoDBCache (TTL) |
 | IndexStore | LocalFileStore | S3Store |
-| ContentSource | IMCurriculumSource | WebsiteSource, CMS source |
+| ContentSource | OpenUpSource (public student pages) | Licensed teacher-content source, WebsiteSource, CMS source |
 
 `container.py` is the only place that chooses adapters, based on config.
 
@@ -124,8 +127,8 @@ HTTP codes: 200 for `answered`, `not_found` and `degraded`; 400 for invalid inpu
 
 | Failure | Behavior |
 |---|---|
-| Page download fails | Retry, then skip and report |
-| Page parses with no sections | Flag; fail the run past a threshold |
+| Page download fails | Retry once, then skip and report |
+| Page parses with no sections | Flag; fail the run if more than 20% of pages are skipped or flagged |
 | New index looks wrong | Do not publish; old index stays live |
 
 ### Observability

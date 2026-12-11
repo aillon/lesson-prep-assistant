@@ -4,7 +4,7 @@ Project rules for Claude Code. Read this before every task.
 
 ## What this project is
 
-A question-answering service for math teachers, built on the Illustrative Mathematics (IM) K-12 Math curriculum, first edition (CC BY 4.0). A teacher asks a question about a lesson and gets an answer grounded in the curriculum text, with citations to the lesson and section it came from.
+A question-answering service for math teachers, built on Open Up Resources 6-8 Math, 1st and 2nd Editions (based on IM 6-8 Math, CC BY 4.0). Only the public student pages are loaded (the teacher guide requires a login). A teacher asks a question about a lesson and gets an answer grounded in the curriculum text, with citations to the lesson and section it came from.
 
 This is an interview project. The owner (Michael) must be able to explain every file. Keep code simple, readable and well named. Prefer clarity over cleverness. No unused code, no speculative features.
 
@@ -54,7 +54,7 @@ backend/
     service/         # QA service
     domain/          # Passage, Answer, Filters, errors
     ports/           # Protocols
-    adapters/        # bm25_retriever, mock_llm, claude_llm, memory_cache, local_index_store
+    adapters/        # open_up_source, open_up_parser, bm25_retriever, mock_llm, claude_llm, memory_cache, local_index_store
     prompts/
   ingestion/         # fetch, parse, chunk, build index
   tests/
@@ -97,4 +97,11 @@ Load from `.env` locally. `.env` is in `.gitignore`. Provide `.env.example` with
 
 ## Licensing
 
-Use only IM K-12 Math first edition content (CC BY 4.0). Include this attribution in the README and the API responses' source metadata: "Based on IM K-12 Math authored by Illustrative Mathematics and licensed under CC BY 4.0." Do not use the IM name or logo as a product name.
+Use only Open Up Resources 6-8 Math, 1st and 2nd Editions (CC BY 4.0), per https://www.openupresources.org/math-curriculum/licensing/. Include this attribution in the README and the API responses' source metadata: "Open Up Resources 6-8 Math, 1st and 2nd Editions, © Open Up Resources, licensed under CC BY 4.0, based on IM 6-8 Math authored by Illustrative Mathematics. Download at openupresources.org." The licensing page requires "Download at openupresources.org." on every digital page view.
+
+Exclusions:
+- Never load the 3rd Edition (CC BY-NC) or IM v.360 (CC BY-NC).
+- Never load Pre-Unit, Mid-Unit or End-of-Unit Assessments (not CC licensed).
+- Only load English pages (Spanish-text images are not CC BY).
+- Never log in or load teacher-only pages.
+- Do not use the Open Up Resources or IM names or logos as a product name.

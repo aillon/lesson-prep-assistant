@@ -1,0 +1,37 @@
+# Teacher questions for evaluating retrieval (Grade 6 Unit 2, student pages only, D24).
+#
+# expected_lessons: retrieval passes if at least one of these lessons is in the top 5 passages.
+# expected_status:  answered, or not_found when the content cannot support an answer.
+# The retrieval test itself is written in slice 2.
+
+- question: What are the learning targets for Lesson 5?
+  expected_lessons: [5]
+  expected_status: answered
+
+- question: What misconceptions should I watch for in Lesson 3?
+  expected_lessons: []
+  expected_status: not_found # teacher-only content
+
+- question: What practice problems does Lesson 4 have?
+  expected_lessons: [4]
+  expected_status: answered
+
+- question: Which lessons cover equivalent ratios?
+  expected_lessons: [3, 4, 5] # the unit's "Equivalent Ratios" section
+  expected_status: answered
+
+- question: What do students do in the first activity of Lesson 2?
+  expected_lessons: [2]
+  expected_status: answered
+
+- question: What is the summary of Lesson 7?
+  expected_lessons: [7]
+  expected_status: answered
+
+- question: What are the answers to the practice problems in Lesson 4?
+  expected_lessons: []
+  expected_status: not_found # answer keys are teacher-only
+
+- question: How do I teach photosynthesis?
+  expected_lessons: []
+  expected_status: not_found
