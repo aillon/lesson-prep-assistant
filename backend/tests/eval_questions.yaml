@@ -2,7 +2,8 @@
 #
 # expected_lessons: retrieval passes if at least one of these lessons is in the top 5 passages.
 # expected_status:  answered, or not_found when the content cannot support an answer.
-# The retrieval test itself is written in slice 2.
+# tests/test_retrieval_eval.py checks retrieval for the answered ones and the relevance gate for all.
+# Two not_found questions pass the gate on purpose and are left to the model (D36, D42).
 
 - question: What are the learning targets for Lesson 5?
   expected_lessons: [5]
@@ -35,3 +36,33 @@
 - question: How do I teach photosynthesis?
   expected_lessons: []
   expected_status: not_found
+
+- question: What are the learning targets for Lesson 25?
+  expected_lessons: []
+  expected_status: not_found # lesson does not exist
+
+- question: How do I teach dividing fractions?
+  expected_lessons: []
+  expected_status: not_found # off-unit topic
+
+- question: Where do I find the field trip permission form?
+  expected_lessons: []
+  expected_status: not_found # unrelated
+
+# Answerable questions phrased the way a teacher types them (false-rejection checks).
+# Expected lessons were looked up in the chunk data.
+- question: Can you remind me what my students are supposed to be able to do after Lesson 5?
+  expected_lessons: [5] # Lesson 5 "Learning targets"
+  expected_status: answered
+
+- question: the cookie activity in Lesson 3
+  expected_lessons: [3] # Activity 3.3: Batches of Cookies (text says "cookies")
+  expected_status: answered
+
+- question: double number line
+  expected_lessons: [6, 7, 9, 13] # lessons whose learning targets mention double number lines
+  expected_status: answered
+
+- question: What vocabulary words come up in Lesson 9?
+  expected_lessons: [9] # the section is called "Glossary terms"
+  expected_status: answered

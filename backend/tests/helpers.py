@@ -4,6 +4,7 @@ from pathlib import Path
 import httpx
 
 from app.adapters.open_up_source import OpenUpSource, RateLimiter
+from app.domain.chunk import Chunk
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 BASE_URL = "https://access.openupresources.org/curricula/our6-8math/en"
@@ -56,3 +57,15 @@ class Harness:
 
 def html_response(html: str) -> httpx.Response:
     return httpx.Response(200, text=html)
+
+
+def make_chunk(
+    chunk_id: str = "c1",
+    *,
+    grade: int = 6,
+    unit: int = 2,
+    lesson: int = 1,
+    section: str = "Lesson summary",
+    text: str = "text",
+) -> Chunk:
+    return Chunk(chunk_id, grade, unit, lesson, "A title", section, "https://example.org", text)

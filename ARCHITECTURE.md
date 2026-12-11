@@ -1,13 +1,14 @@
-# Architecture: IM Teacher Assistant
+# Architecture: Lesson Prep Assistant (Grade 6 math)
 
 ## 1. Users and requirements
 
 **Primary user:** a Grade 6 math teacher preparing to teach a unit, typically evenings or Sunday night.
 **Out of scope:** students, coaches, administrators, login, multi-turn conversation, content editing.
+**Loaded now:** Grade 6, Unit 2 (Introducing Ratios): 17 lessons, 129 chunks. Designed for all of K-12 (D5).
 
 ### Example questions (also the evaluation set)
 
-Content is the public student pages only, because the teacher guide requires a login (D24). Questions that need teacher-only content are expected to return `not_found`.
+Content is the public student pages only, because the teacher guide requires a login (D24). Questions that need teacher-only content are expected to return `not_found`. The full evaluation set (15 questions, including off-topic questions and teacher-style wording) is in `backend/tests/eval_questions.yaml`.
 
 1. What are the learning targets for Lesson 5?
 2. What misconceptions should I watch for in Lesson 3? (Expected `not_found`: teacher-only content.)
@@ -24,7 +25,7 @@ Content is the public student pages only, because the teacher guide requires a l
 |---|---|
 | F1 | A teacher asks a question in plain English and gets an answer |
 | F2 | Every answer shows its sources: grade, unit, lesson, section, link |
-| F3 | If the content does not support an answer, say so and show the closest passages |
+| F3 | If the content does not support an answer, say so and show the closest passages, when any match. If nothing matches, return `not_found` with empty sources and a message naming the grade and unit that are loaded |
 | F4 | Optional filter by grade, unit or lesson |
 
 ### Non-functional requirements
@@ -54,14 +55,19 @@ These are stated assumptions, not measured data.
 1. Fetch the lesson pages listed in `content/units.yaml`; save raw pages (S3 in AWS).
 2. Clean each page into text, keeping curriculum sections (learning targets, activities, lesson summary, glossary, practice problems). Student pages only: the teacher guide requires a login (D24). Assessments are skipped (D27).
 3. Chunk by section. Tag each chunk with a stable id (for example `g6-u2-l3-activity-3.2`), grade, unit, lesson, section, URL.
-4. Build the BM25 index, save it with a version number, validate it, then move the "current" pointer to it.
+4. Build the BM25 index over a normalized, stemmed copy of each chunk's text plus its lesson title and section name (the original text is kept for display). Save it with a version number, validate it, then move the "current" pointer to it.
 
 ### Flow B: answering a question
 
 1. Validate input (empty, over 500 characters) -> 400 with a helpful message
 2. Check cache (key: normalized question + filters + index version) -> hit returns stored answer
-3. Search: top 5 passages, with optional filters
-4. Relevance gate: best score below threshold -> `not_found` with closest passages, no model call
+3. Parse and search: pull "Lesson N" or "Activity N.M" out of the question as a filter, map "warm-up" and "first activity" to Activity N.1 (D39), then take the top 5 passages
+4. Relevance gate (D35, D40, D42), no model call when it fails:
+   - Names a lesson that exists: pass, and let the model decide
+   - Names a lesson that does not exist: `not_found`
+   - Names no lesson: the best passage must match at least 1 query term, score at least 0.5, and match at least half of the stemmed query terms
+   - `not_found` shows the closest passages when any match; otherwise empty sources and a message naming the loaded grade and unit (D37)
+   - The gate leans toward passing (D41); the model's INSUFFICIENT marker is the second layer
 5. Call the model: 10 second timeout, one retry on fast failures, circuit breaker -> failure returns `degraded` with passages
 6. Verify citations, cache the result, return answer with sources
 
@@ -72,12 +78,16 @@ These are stated assumptions, not measured data.
   "status": "answered | not_found | degraded",
   "answer": "...",
   "sources": [
-    {"grade": 6, "unit": 2, "lesson": 3, "section": "Anticipated misconceptions",
-     "snippet": "...", "url": "https://...", "score": 0.82}
+    {"id": "g6-u2-l3-activity-3.2", "grade": 6, "unit": 2, "lesson": 3,
+     "section": "Activity 3.2: Powdered Drink Mix",
+     "snippet": "...", "url": "https://...", "score": 4.12}
   ],
+  "attribution": "Open Up Resources 6-8 Math, 1st and 2nd Editions, ... Download at openupresources.org.",
   "latency_ms": 1840
 }
 ```
+
+`score` is a raw BM25 score, not a 0 to 1 value: it depends on question length and word rarity (D35).
 
 HTTP codes: 200 for `answered`, `not_found` and `degraded`; 400 for invalid input; 503 if search itself is unavailable.
 
@@ -87,6 +97,8 @@ HTTP codes: 200 for `answered`, `not_found` and `degraded`; 400 for invalid inpu
 |---|---|
 | API layer | Routes, request/response models, validation |
 | QA service | Runs flow B |
+| Query parser | Pulls lesson and activity filters out of the question |
+| Relevance gate | Decides whether search results justify a model call |
 | Retriever (port) | Question + filters -> scored passages |
 | LLMClient (port) | Prompt -> text, or typed error |
 | Cache (port) | Get/put answers by key |
@@ -113,8 +125,8 @@ HTTP codes: 200 for `answered`, `not_found` and `degraded`; 400 for invalid inpu
 |---|---|---|---|---|
 | 1 | Empty question | Validation | 400 | "Please type a question." |
 | 2 | Over 500 characters | Validation | 400 | "Questions are limited to 500 characters..." |
-| 3 | Off-topic question | Relevance gate | `not_found`, no model call | "I couldn't find that..." + closest passages |
-| 4 | Passages don't answer it | Model returns the INSUFFICIENT marker | `not_found` | Same as above |
+| 3 | Off-topic question | Relevance gate | `not_found`, no model call | "I couldn't find that..." + closest passages, or a message naming the loaded grade and unit when nothing matches |
+| 4 | Passages don't answer it (including questions the gate passes on purpose, such as answer keys) | Model returns the INSUFFICIENT marker | `not_found` | Same as above |
 | 5 | Model timeout | 10s timeout | No retry, `degraded` | Passages + "summary isn't available right now" |
 | 6 | Model 5xx / 429 / connection error | Exception type | One jittered retry, then `degraded` | Same as above |
 | 7 | Repeated model failures | Circuit breaker (5 in 60s) | Skip model for 30s | Same, instantly |
@@ -127,7 +139,7 @@ HTTP codes: 200 for `answered`, `not_found` and `degraded`; 400 for invalid inpu
 
 | Failure | Behavior |
 |---|---|
-| Page download fails | Retry once, then skip and report |
+| Page download fails | Retry once on timeouts, connection errors, 5xx and 429; skip other 4xx (such as 404) at once; report all skips (D29, D33) |
 | Page parses with no sections | Flag; fail the run if more than 20% of pages are skipped or flagged |
 | New index looks wrong | Do not publish; old index stays live |
 
@@ -143,8 +155,10 @@ HTTP codes: 200 for `answered`, `not_found` and `degraded`; 400 for invalid inpu
 
 ## 5. AWS design
 
+This is the design only. Nothing is deployed and no CDK code is written (D23); the brief asks for theoretical AWS integration.
+
 **Request path:** Browser -> CloudFront (CDN, WAF) -> API Gateway HTTP API (throttling, 30s max) -> Lambda (FastAPI via Mangum) -> DynamoDB cache, S3 search index, Bedrock (Claude).
-**Static site:** React build in S3 behind CloudFront.
+**Static site:** React build in S3 behind CloudFront (the front end itself is out of scope for this build; the demo uses FastAPI's `/docs` page).
 **Content loading:** EventBridge Scheduler -> loader Lambda (Step Functions if it grows) -> S3 raw pages and versioned index -> pointer update.
 **Secrets and auth:** Bedrock via IAM (no key). Secrets Manager for any third-party key. Cognito for teacher login (future).
 **Observability:** CloudWatch logs, metrics, alarms; X-Ray tracing.

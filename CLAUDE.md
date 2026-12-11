@@ -10,6 +10,16 @@ This is an interview project. The owner (Michael) must be able to explain every 
 
 Read `ARCHITECTURE.md` and `DECISIONS.md` before proposing any design change. Do not change the architecture without asking.
 
+## Scope and size (read first)
+
+The brief is a roughly 60 minute task where shortcuts are expected. The build ends at slice 5 (real model) plus the README. Slice 6 (front end), slice 7 (all of Grade 6) and slice 8 (CDK) are out of scope unless I ask for them; the AWS design lives in `ARCHITECTURE.md`.
+
+Keep everything from here on minimal:
+- One focused test per behavior. Do not add tests for trivial getters, wiring or variations of the same case.
+- No speculative abstractions, options or features beyond the current slice.
+- Prefer fewer, clearer files and short functions.
+- The goal is code the owner can explain in an interview, not maximum coverage.
+
 ## How to work with me
 
 - Start every task in Plan Mode. Propose the plan, list the files you will create or change, and wait for approval.
@@ -23,12 +33,12 @@ Read `ARCHITECTURE.md` and `DECISIONS.md` before proposing any design change. Do
 
 - Python 3.12, managed with `uv`
 - FastAPI, Pydantic v2, pydantic-settings
-- rank-bm25 for search, BeautifulSoup + httpx for content loading
+- rank-bm25 for search, snowballstemmer for stemming, BeautifulSoup + httpx for content loading, pyyaml for config files
 - anthropic SDK for the Claude adapter
 - Mangum to run the FastAPI app on AWS Lambda
 - pytest for tests, ruff for linting and formatting
-- Frontend: React + Vite + TypeScript, in `frontend/`
-- Infrastructure: AWS CDK in Python, in `infra/`
+- Frontend (out of scope unless asked): React + Vite + TypeScript, in `frontend/`
+- Infrastructure (out of scope unless asked): AWS CDK in Python, in `infra/`
 
 Do not add other dependencies without asking.
 
@@ -54,7 +64,7 @@ backend/
     service/         # QA service
     domain/          # Passage, Answer, Filters, errors
     ports/           # Protocols
-    adapters/        # open_up_source, open_up_parser, bm25_retriever, mock_llm, claude_llm, memory_cache, local_index_store
+    adapters/        # open_up_source, open_up_parser, text_normalizer, bm25_retriever, local_file_store, mock_llm, claude_llm, memory_cache
     prompts/
   ingestion/         # fetch, parse, chunk, build index
   tests/
@@ -67,7 +77,12 @@ infra/
 
 - Response shape: `{status, answer, sources[], latency_ms}` where status is `answered`, `not_found` or `degraded`.
 - Validation: reject empty questions and questions over 500 characters with HTTP 400 and a helpful message.
-- Relevance gate: if the best search score is below `RELEVANCE_THRESHOLD`, return `not_found` with the closest passages and do not call the model.
+- Relevance gate (see `DECISIONS.md` for the data behind it), applied before any model call:
+  - The question names a lesson that exists: pass; the model's INSUFFICIENT marker decides relevance.
+  - The question names a lesson that does not exist: `not_found`.
+  - No lesson named: pass only if the best passage matches at least `RELEVANCE_MIN_TERMS` query terms, scores at least `RELEVANCE_SCORE_FLOOR`, and matches at least `RELEVANCE_MIN_TERM_SHARE` of the stemmed query terms.
+  - On `not_found`, include the closest passages when any match; otherwise empty sources and a message naming the loaded grade and unit.
+  - The gate leans toward passing: a wrongly rejected question is a visible failure, while a weak question that passes is still caught by the model layer. Do not tune it further against the small eval set.
 - Model calls: 10 second timeout. No retry on timeout. One retry with jittered backoff on connection errors, 5xx and 429. Circuit breaker: 5 failures in 60 seconds opens it for 30 seconds.
 - On model failure, return `degraded` with HTTP 200 and the passages.
 - Verify citations after the model answers. Drop any citation that does not match a passage that was sent.
@@ -77,13 +92,13 @@ infra/
 
 ## Config (environment variables)
 
-`LLM_PROVIDER` (mock | claude), `MOCK_LLM_MODE` (normal | slow | down | garbage), `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `LLM_TIMEOUT_S`, `RELEVANCE_THRESHOLD`, `INDEX_PATH`, `CACHE_TTL_S`, `MAX_QUESTION_CHARS`.
+`LLM_PROVIDER` (mock | claude), `MOCK_LLM_MODE` (normal | slow | down | garbage), `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `LLM_TIMEOUT_S`, `RELEVANCE_MIN_TERMS`, `RELEVANCE_SCORE_FLOOR`, `RELEVANCE_MIN_TERM_SHARE`, `INDEX_PATH`, `CACHE_TTL_S`, `MAX_QUESTION_CHARS`.
 
 Load from `.env` locally. `.env` is in `.gitignore`. Provide `.env.example` with no real values.
 
 ## Testing
 
-- Every slice includes tests. Tests use `MockLLM`, never the real API.
+- Every slice includes tests, kept lean (one focused test per behavior). Tests use `MockLLM`, never the real API.
 - Each failure mode in `ARCHITECTURE.md` has at least one test.
 - `tests/fixtures/` holds a few saved lesson pages so parser tests never hit the network.
 - `tests/eval_questions.yaml` holds teacher questions with the expected lesson. A test checks retrieval finds it.

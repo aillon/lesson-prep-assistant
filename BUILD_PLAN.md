@@ -1,7 +1,11 @@
 # Build plan
 
-Interviews: Rich Tuesday 10:00 AM ET, Amro Tuesday 1:00 PM ET (pending confirmation).
+Interviews: Rich Tuesday 10:00 AM ET, Amro Tuesday 1:00 PM ET (confirm with Chelsea).
 Total build estimate: about 15 hours across Friday to Monday.
+
+**Scope update (Friday):** the build ends at slice 5 plus the README (slice 9). Slices 6, 7 and 8 are cut unless there is spare time on Monday; the brief's "theoretical AWS" item is covered by ARCHITECTURE.md section 5. Sunday is for studying the code and rehearsing, not building.
+
+Revised schedule: Saturday slices 3, 4, 5. Sunday README, code walkthrough, failure demo rehearsal. Monday full rehearsal and Amro prep; optional tiny front end.
 
 ## How to run each slice in Claude Code
 
@@ -16,7 +20,7 @@ Total build estimate: about 15 hours across Friday to Monday.
 
 If a slice goes off the rails, do not keep patching. Run `git restore .` (or `git reset --hard` to the last commit) and restart the slice with a clearer prompt.
 
-## Slice 0: Setup and Python basics (Friday morning, 2 to 3 hours)
+## Slice 0: Setup and Python basics (done Friday)
 
 Do this yourself, not with Claude Code.
 
@@ -25,13 +29,13 @@ Do this yourself, not with Claude Code.
 - Create the repo folder, `git init`, add CLAUDE.md, ARCHITECTURE.md, DECISIONS.md, BUILD_PLAN.md. First commit.
 - Python crash course (1 to 2 hours): the FastAPI tutorial "First Steps" through "Request Body", plus Pydantic basics. Focus on: indentation, type hints, `list[str]`, dataclasses vs Pydantic models, `with` statements, exceptions, `async` basics.
 
-## Slice 1: Content loader (Friday, about 2 hours)
+## Slice 1: Content loader (done Friday)
 
 > Read CLAUDE.md and ARCHITECTURE.md. Implement slice 1: the ingestion pipeline for Grade 6 Unit 2 of Open Up Resources 6-8 Math (2nd Edition, CC BY 4.0, public student pages only). First, check the site's robots.txt and confirm the lesson URL structure and that the pages are the CC BY 4.0 edition; report back before fetching anything. Then: ContentSource port, OpenUpSource adapter, fetch with polite rate limiting (1 request per second) and a local cache of raw pages, parse into curriculum sections, chunk by section with metadata, write chunks to JSON. Save 2 or 3 raw pages to tests/fixtures and write parser tests against them. Do not build the search index yet.
 
 Check: chunks JSON exists; each chunk has grade, unit, lesson, section, url, text; tests pass.
 
-## Slice 2: Search (Friday, about 1 hour)
+## Slice 2: Search and relevance gate (done Friday)
 
 > Implement slice 2: Retriever port, BM25Retriever adapter, IndexStore port with LocalFileStore, versioned index with a "current" pointer, and filters by grade/unit/lesson. Create tests/eval_questions.yaml from the example questions in ARCHITECTURE.md with the expected lesson for each, and a test that checks the expected lesson appears in the top 5.
 
@@ -39,42 +43,40 @@ Check: eval test passes for questions 1 to 5. Note the top score for question 7 
 
 ## Slice 3: Core flow with mock model (Saturday, 2 to 3 hours)
 
-> Implement slice 3: domain models, LLMClient and Cache ports, MockLLM (normal mode only for now), InMemoryCache, the QA service implementing flow B steps 1 to 6 without retries or circuit breaker yet, the prompt template file, config.py, container.py, and the FastAPI routes POST /ask and GET /health. Use the response shape in ARCHITECTURE.md. Add API tests for answered, not_found, empty question and oversized question.
+> Read CLAUDE.md (especially "Scope and size"), ARCHITECTURE.md and DECISIONS.md D35 to D43. Implement slice 3: config.py with pydantic-settings (move the relevance defaults there as RELEVANCE_MIN_TERMS, RELEVANCE_SCORE_FLOOR, RELEVANCE_MIN_TERM_SHARE), domain models for the answer, LLMClient and Cache ports, MockLLM (normal mode only), InMemoryCache, the prompt template file, container.py, the QA service implementing flow B steps 1 to 6 (no retries or circuit breaker yet), and the routes POST /ask and GET /health. Reuse the existing query parser, retriever and relevance gate; do not change the gate. The prompt must tell the model to answer only from the numbered passages, cite them as [1], [2], and reply with the INSUFFICIENT marker when they do not answer the question; map that to not_found. Include the attribution in every response. The cache key includes the normalized question, filters and index version. Keep tests lean: API tests for answered, not_found with passages, not_found with the scope message, INSUFFICIENT mapped to not_found, empty question and oversized question.
 
-Check: run the API, open http://localhost:8000/docs, ask the example questions.
+Check: run the API, open http://localhost:8000/docs, and ask the eval questions by hand.
 
 ## Slice 4: Failure handling (Saturday, about 2 hours)
 
-> Implement slice 4: MockLLM modes slow, down and garbage; timeout; one jittered retry on fast failures only; circuit breaker; citation verification; cache fail-open; structured JSON logging with request_id and per-step timings. One test per failure mode in ARCHITECTURE.md section 4.
+> Implement slice 4: MockLLM modes slow, down and garbage; the 10 second timeout; one jittered retry on fast failures only (D12); the circuit breaker (D13); citation verification (D10); cache fail-open (D14); structured JSON logging with request_id and per-step timings. One focused test per failure mode in ARCHITECTURE.md section 4.
 
 Check: switch MOCK_LLM_MODE and watch each failure in /docs. This is the most important slice. Do not cut it.
 
 ## Slice 5: Real model (Saturday, about 1 hour)
 
-> Implement slice 5: ClaudeLLM adapter using the anthropic SDK, reading the key from settings. Map SDK errors to our typed errors (timeout, unavailable). Tests must still use MockLLM only.
+> Implement slice 5: the ClaudeLLM adapter using the anthropic SDK, reading the key from settings. Map SDK errors to our typed errors (timeout, unavailable). Tests still use MockLLM only. Add .env.example.
 
-Check: with LLM_PROVIDER=claude, the example questions return grounded answers with citations. Tune RELEVANCE_THRESHOLD using real results.
+Check: with LLM_PROVIDER=claude, the answerable eval questions return grounded answers with citations, and the model replies INSUFFICIENT for the answer-key and "dividing fractions" questions (D36, D42). Record what happens in DECISIONS.md. Do not retune the gate (D43) unless the model layer clearly fails.
 
-## Slice 6: Front end (Sunday, about 2 hours)
+## Slice 9: README and rehearsal (Sunday and Monday)
 
-> Implement slice 6: a React + Vite + TypeScript app in frontend/. A question box, the answer, source cards with lesson, section, snippet and link, and distinct banners for not_found and degraded. Show latency. Enable CORS on the API for localhost only.
+README contents:
+- What it is, who it is for, and the brief it answers
+- How to run it (setup, load content, start the API, use /docs, switch MOCK_LLM_MODE)
+- The attribution line, including "Download at openupresources.org."
+- Links to ARCHITECTURE.md and DECISIONS.md
+- Known limitations: student pages only, keyword search misses synonyms, math stays as LaTeX, a small eval set, a per-instance circuit breaker
+- What I would do next: licensed teacher content, hybrid search, semantic cache, conversation memory, deployment with CDK
 
-## Slice 7: Expand to all of Grade 6 (Sunday, about 1 hour, optional)
+Sunday: walk through every file and be able to explain it. Rehearse the failure demo.
+Monday: rehearse a 5 minute walkthrough (problem and user, the flow, a live failure demo, AWS and scaling, how AI tools were used) and prepare for Amro's system design interview.
 
-> Add the remaining Grade 6 units to content/units.yaml, re-run ingestion, add 3 eval questions from other units, and add grade/unit filter controls to the front end.
+## Cut from this build
 
-## Slice 8: Infrastructure as code (Sunday, about 1.5 hours)
+These are described in ARCHITECTURE.md and DECISIONS.md instead of built:
+- Slice 6, front end: the demo uses FastAPI's /docs page. Build a tiny one on Monday only if everything else is done.
+- Slice 7, all of Grade 6: adding units is a config change (D5).
+- Slice 8, CDK and deployment: AWS is designed, not built (D23).
 
-> Implement slice 8: a CDK app in Python in infra/ defining the stack in ARCHITECTURE.md section 5 (CloudFront, S3 site, API Gateway HTTP API, Lambda with Mangum, DynamoDB cache table with TTL, S3 index bucket, IAM least privilege, Bedrock permissions, CloudWatch alarms, EventBridge schedule for the loader). Add DynamoDBCache, S3Store and BedrockLLM adapters as stubs with clear TODOs. It must run `cdk synth` successfully. Do not deploy.
-
-Deploying is a stretch goal for Monday morning only, with a $10 budget alert and MFA on the account.
-
-## Slice 9: README and rehearsal (Monday)
-
-- README: what it is, how to run it, the attribution line, a link to ARCHITECTURE.md and DECISIONS.md, known limitations, what you would do next.
-- Rehearse a 5 minute walkthrough: problem and user, the flow, a live failure demo, AWS and scaling, how you used AI tools.
-- Prepare honest answers: time spent, what you would change, the Python learning curve.
-
-## Cut line if behind schedule
-
-Cut in this order: slice 7, deployment, then slice 8 reduced to the diagram plus partial CDK, then a simpler front end. Never cut slice 4.
+If Saturday runs long, keep slice 4 and cut slice 5: the brief accepts a mock model.

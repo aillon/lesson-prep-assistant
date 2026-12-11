@@ -8,9 +8,11 @@ from pathlib import Path
 
 import httpx
 
+from app.adapters.local_file_store import LocalFileStore
 from app.adapters.open_up_source import OpenUpSource, RateLimiter
 from app.domain.chunk import Chunk
 from app.domain.errors import ContentFetchError
+from ingestion.index_builder import IndexValidationError, build_and_publish
 from ingestion.pipeline import format_report, ingest
 from ingestion.units import load_units
 
@@ -33,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
         "--raw-dir", type=Path, default=Path("../data/raw"), help="cache of raw pages"
     )
     parser.add_argument("--output", type=Path, default=Path("../data/chunks/chunks.json"))
+    parser.add_argument("--index-dir", type=Path, default=Path("../data/index"))
     args = parser.parse_args(argv)
 
     config = load_units(args.units)
@@ -48,6 +51,12 @@ def main(argv: list[str] | None = None) -> int:
     if report.failed:
         return 1
     write_chunks(chunks, args.output)
+    try:
+        version = build_and_publish(chunks, LocalFileStore(args.index_dir))
+    except IndexValidationError as error:
+        print(f"Index not published, the previous index stays live: {error}", file=sys.stderr)
+        return 1
+    print(f"Published search index version {version} in {args.index_dir}")
     return 0
 
 
