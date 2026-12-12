@@ -1,11 +1,10 @@
 # Build plan
 
-Interviews: Rich Tuesday 10:00 AM ET, Amro Tuesday 1:00 PM ET (confirm with Chelsea).
 Total build estimate: about 15 hours across Friday to Monday.
 
 **Scope update (Friday):** the build ends at slice 5 plus the README (slice 9). Slices 6, 7 and 8 are cut unless there is spare time on Monday; the brief's "theoretical AWS" item is covered by ARCHITECTURE.md section 5. Sunday is for studying the code and rehearsing, not building.
 
-Revised schedule: Saturday slices 3, 4, 5. Sunday README, code walkthrough, failure demo rehearsal. Monday full rehearsal and Amro prep; optional tiny front end.
+Revised schedule: Saturday slices 3, 4, 5. Sunday README, code walkthrough, failure demo rehearsal. Monday full rehearsal and system design interview prep; optional tiny front end.
 
 ## How to run each slice in Claude Code
 
@@ -70,7 +69,7 @@ README contents:
 - What I would do next: licensed teacher content, hybrid search, semantic cache, conversation memory, deployment with CDK
 
 Sunday: walk through every file and be able to explain it. Rehearse the failure demo.
-Monday: rehearse a 5 minute walkthrough (problem and user, the flow, a live failure demo, AWS and scaling, how AI tools were used) and prepare for Amro's system design interview.
+Monday: rehearse a 5 minute walkthrough (problem and user, the flow, a live failure demo, AWS and scaling, how AI tools were used) and prepare for the system design interview.
 
 ## Cut from this build
 
