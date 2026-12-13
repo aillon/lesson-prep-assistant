@@ -7,7 +7,7 @@ The Python side of a question-answering service for math teachers, built on Open
 - The data pipeline (`backend/ingestion/`): it fetches the lesson pages politely, validates and cleans them, tags each section, and writes the 129 chunks the service uses. Its output, `data/chunks/chunks.json`, is the contract between pipeline and service.
 - The first, Python version of the service: BM25 search with stemming, the query parser and the relevance gate (`backend/app/`), tuned against the evaluation questions in `backend/tests/eval_questions.yaml`.
 
-**Why the service moved:** the pipeline stays in Python. I started the service here too, but I was producing code I could not yet defend line by line, so I rebuilt the service in a stack I know. The design, data and decisions carried over. See D19 and D45 in the service's DECISIONS.md.
+**Why the service moved:** the pipeline stays in Python. I started the service here too, then moved it to TypeScript and Next.js, which was faster for me to build in and puts the user interface and backend in one deployable application. The design, data and decisions carried over. See D19 and D45 in the service's DECISIONS.md.
 
 **Design:** [ARCHITECTURE.md](ARCHITECTURE.md) and [DECISIONS.md](DECISIONS.md) (D1 to D44) record the design and the measurements behind the relevance gate.
 
